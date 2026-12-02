@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PolaFoto Ultimate</title>
+<style>
+:root{color-scheme:dark;--bg:#071316;--panel:#102126;--line:#29474d;--mint:#79f2d2;--muted:#adc2c4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#effafa;font:15px system-ui,Arial,sans-serif}
+header{padding:22px max(18px,calc((100vw - 1100px)/2));background:#091a1e;border-bottom:1px solid var(--line)}
+h1{margin:0 0 5px;font-size:24px}header p{margin:0;color:var(--muted)}
+main{max-width:1100px;margin:auto;padding:20px 16px 44px}.panel,.card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.panel{padding:16px;margin-bottom:16px}.upload{border:2px dashed #3d6970;border-radius:12px;padding:24px 12px;text-align:center;background:#0a1b1f}
+input[type=file]{max-width:100%;margin:12px auto;color:var(--muted)}label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
+input[type=range]{width:100%;accent-color:var(--mint)}button{font:inherit;border:0;border-radius:9px;padding:11px 15px;background:var(--mint);color:#06201c;font-weight:700;cursor:pointer}
+button.secondary{background:#203b40;color:#effafa;border:1px solid #34565d}button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.setting{max-width:320px;flex:1}.value{color:var(--mint)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.card{overflow:hidden;min-width:0;background:#08191d}
+.card h2{font-size:16px;margin:0;padding:12px 14px;border-bottom:1px solid var(--line)}
+canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;background:#071316}.card p{margin:0;padding:0 12px 12px;color:var(--muted);font-size:12px}
+.section-title{font-size:18px;margin:20px 0 10px}.color-control{display:flex;align-items:center;gap:10px;min-width:190px;flex:1}.color-control input[type=color]{width:54px;height:38px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#08191d}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+#status{color:var(--mint);min-height:22px;margin-top:12px}.small{font-size:12px;color:var(--muted);line-height:1.5}
+.hidden{display:none!important}.stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.stat{padding:7px 10px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:12px}.stat b{color:var(--mint)}
+@media(max-width:680px){.grid{grid-template-columns:1fr}h1{font-size:21px}}
+</style>
+</head>
+<body>
+<header><h1>PolaFoto Ultimate</h1><p>Tracing kontur halus, pengaturan warna, dan ekspor vektor resolusi tinggi.</p></header>
+<main>
+<section class="panel">
+ <div class="upload"><div style="font-size:30px">▧</div><strong>Upload foto / ilustrasi / anime</strong><div class="small">JPG, PNG, WEBP. Untuk hasil terbaik, gunakan gambar jelas dan tidak terlalu buram.</div><input id="file" type="file" accept="image/*"></div>
+ <div class="row" style="margin-top:15px"><div class="setting"><label for="thickness">Ketebalan garis: <span id="thv" class="value">2 px</span></label><input id="thickness" type="range" min="1" max="6" value="2"></div><button id="run" disabled>Analisis otomatis</button></div>
+ <div id="status">Upload gambar untuk memulai.</div>
+ <div id="stats" class="stats hidden"></div>
+ <p class="small">Analisis kontur internal ditingkatkan menjadi 2× ukuran sebelumnya. Jalur dirender dengan kurva Bézier halus; Fourier memakai sampling terkontrol agar proses tetap ringan. Semua proses dilakukan di browser.</p>
+</section>
+<section id="results" class="hidden">
+ <h2 class="section-title">Before — foto asli</h2><div class="card"><canvas id="before" width="1200" height="900"></canvas></div>
+ <h2 class="section-title">After — hasil pola</h2>
+ <div class="grid">
+  <div class="card"><h2>Contour tracing</h2><canvas id="contour" width="1200" height="900"></canvas><p>Kontur objek dan detail yang berhasil terdeteksi.</p></div>
+  <div class="card"><h2>Fourier / Epicycle</h2><canvas id="fourier" width="1200" height="900"></canvas><p>Rekonstruksi Fourier pada setiap kontur secara terpisah.</p></div>
+ </div>
+ <div class="panel" style="margin-top:14px">
+  <b>Pengaturan tampilan hasil</b>
+  <p class="small">Atur warna latar dan warna garis tanpa proses penghapusan background atau pengisian area yang berat. Perubahan diterapkan ke pratinjau dan file ekspor.</p>
+  <div class="row" style="margin-top:12px">
+   <label class="color-control" for="backgroundColor">Warna latar <input id="backgroundColor" type="color" value="#071316"></label>
+   <label class="color-control" for="lineColor">Warna garis <input id="lineColor" type="color" value="#79f2d2"></label>
+  </div>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="transparentExport" type="checkbox"> Ekspor dengan latar transparan (PNG/SVG)</label>
+  <p class="small">Background remover otomatis dan pewarnaan area dinonaktifkan pada versi ini karena proses flood-fill sebelumnya membebani browser. Objek tidak dihapus; cukup pilih warna latar, atau aktifkan transparansi saat ekspor.</p>
+ </div>
+ <div class="panel" style="margin-top:14px"><b>Download hasil</b><div class="actions"><button id="pdf">Download PDF (3 halaman)</button><button class="secondary" id="svgc">Download SVG — Contour</button><button class="secondary" id="svgf">Download SVG — Fourier</button><button class="secondary" id="png1080">PNG Full HD (1920×1440)</button><button class="secondary" id="png4k">PNG Ultra HD (3840×2880)</button></div><p class="small">PDF berisi foto asli, contour, dan Fourier. SVG menggunakan kurva vektor dan dapat diperbesar tanpa pecah. Warna latar dan garis dapat diatur sebelum ekspor. PNG diekspor pada 1920×1440 atau 3840×2880 (kanvas 4:3). Ketajaman detail tetap bergantung pada kualitas dan kontras gambar sumber.</p></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), cv={before:$('before'),contour:$('contour'),fourier:$('fourier')};
+const IW=1560,IH=1170,OW=1200,OH=900;
+let source=null, contourSVG='',fourierSVG='', ready=false, result=null;
+function say(t){$('status').textContent=t}
+$('file').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let u=URL.createObjectURL(f),im=new Image();im.onload=()=>{source=im;$('run').disabled=false;$('results').classList.add('hidden');$('stats').classList.add('hidden');ready=false;say('Gambar siap. Tekan Analisis otomatis.');URL.revokeObjectURL(u)};im.onerror=()=>say('Gambar tidak dapat dibuka.');im.src=u});
+function currentBg(){return $('transparentExport').checked?'none':$('backgroundColor').value}
+function refreshAppearance(){ $('thv').textContent=$('thickness').value+' px'; if(!ready||!result)return; drawPaths(cv.contour,result.paths); drawPaths(cv.fourier,result.four); contourSVG=svg(result.paths); fourierSVG=svg(result.four); }
+['thickness','backgroundColor','lineColor','transparentExport'].forEach(id=>$(id).addEventListener('input',refreshAppearance));
+function drawOriginal(){let c=cv.before,x=c.getContext('2d');x.fillStyle='#071316';x.fillRect(0,0,c.width,c.height);let s=Math.min((c.width-50)/source.width,(c.height-50)/source.height),w=source.width*s,h=source.height*s;x.drawImage(source,(c.width-w)/2,(c.height-h)/2,w,h)}
+function pixels(){let c=document.createElement('canvas');c.width=IW;c.height=IH;let x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,IW,IH);let s=Math.min((IW-12)/source.width,(IH-12)/source.height),w=source.width*s,h=source.height*s;x.drawImage(source,(IW-w)/2,(IH-h)/2,w,h);return x.getImageData(0,0,IW,IH).data}
+function quantBg(d){let hist=new Map();for(let i=0;i<IW*IH;i++){let k=[Math.round(d[4*i]/24),Math.round(d[4*i+1]/24),Math.round(d[4*i+2]/24)].join(',');hist.set(k,(hist.get(k)||0)+1)}let k=[...hist].sort((a,b)=>b[1]-a[1])[0][0].split(',').map(v=>+v*24+12);return k}
+function otsu(hist,total){let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let wb=0,sb=0,best=-1,t=24;for(let i=0;i<256;i++){wb+=hist[i];if(!wb)continue;let wf=total-wb;if(!wf)break;sb+=i*hist[i];let d=sb/wb-sum-sb?0:0;let m1=sb/wb,m2=(sum-sb)/wf,between=wb*wf*(m1-m2)**2;if(between>best){best=between;t=i}}return Math.max(12,t)}
+function buildMask(d){let bg=quantBg(d),dist=new Float32Array(IW*IH),hist=new Uint32Array(256),n=0;for(let i=0;i<dist.length;i++){let r=d[4*i]-bg[0],g=d[4*i+1]-bg[1],b=d[4*i+2]-bg[2],v=Math.min(255,Math.sqrt(r*r+g*g+b*b));dist[i]=v;hist[Math.round(v)]++;n++}let th=otsu(hist,n),mask=new Uint8Array(dist.length),fg=0;for(let i=0;i<mask.length;i++)if(dist[i]>th){mask[i]=1;fg++}
+if(fg<mask.length*.001||fg>mask.length*.82){let gray=new Float32Array(mask.length),gh=new Uint32Array(256);for(let i=0;i<gray.length;i++){gray[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2]}let mags=[];for(let y=1;y<IH-1;y++)for(let x=1;x<IW-1;x++){let i=y*IW+x,gx=-gray[i-IW-1]+gray[i-IW+1]-2*gray[i-1]+2*gray[i+1]-gray[i+IW-1]+gray[i+IW+1],gy=-gray[i-IW-1]-2*gray[i-IW]-gray[i-IW+1]+gray[i+IW-1]+2*gray[i+IW]+gray[i+IW+1];mags.push(Math.hypot(gx,gy))}mags.sort((a,b)=>a-b);let edgeT=Math.max(22,mags[Math.floor(mags.length*.72)]||22);mask.fill(0);let j=0;for(let y=1;y<IH-1;y++)for(let x=1;x<IW-1;x++){let i=y*IW+x,gx=-gray[i-IW-1]+gray[i-IW+1]-2*gray[i-1]+2*gray[i+1]-gray[i+IW-1]+gray[i+IW+1],gy=-gray[i-IW-1]-2*gray[i-IW]-gray[i-IW+1]+gray[i+IW-1]+2*gray[i+IW]+gray[i+IW+1];if(Math.hypot(gx,gy)>edgeT)mask[i]=1}}
+return mask}
+function marching(mask){let seg=[];const v=(x,y)=>mask[y*IW+x]?1:0;for(let y=0;y<IH-1;y++)for(let x=0;x<IW-1;x++){let a=v(x,y),b=v(x+1,y),c=v(x+1,y+1),d=v(x,y+1),z=a+2*b+4*c+8*d;if(!z||z===15)continue;let T=[x+.5,y],R=[x+1,y+.5],B=[x+.5,y+1],L=[x,y+.5],pairs=[];switch(z){case 1:case 14:pairs=[[L,T]];break;case 2:case 13:pairs=[[T,R]];break;case 3:case 12:pairs=[[L,R]];break;case 4:case 11:pairs=[[R,B]];break;case 6:case 9:pairs=[[T,B]];break;case 7:case 8:pairs=[[L,B]];break;case 5:pairs=[[T,R],[B,L]];break;case 10:pairs=[[T,L],[R,B]];break}seg.push(...pairs)}return seg}
+function join(seg){let adj=new Map(),key=p=>Math.round(p[0]*2)+','+Math.round(p[1]*2);seg.forEach((s,i)=>s.forEach(p=>{let k=key(p);if(!adj.has(k))adj.set(k,[]);adj.get(k).push(i)}));let used=new Uint8Array(seg.length),paths=[];for(let i=0;i<seg.length;i++){if(used[i])continue;let p=[seg[i][0]],cur=seg[i][0],start=key(cur),guard=0;while(guard++<seg.length+3){let list=adj.get(key(cur))||[],j=list.find(v=>!used[v]);if(j===undefined)break;used[j]=1;let s=seg[j];cur=key(s[0])===key(cur)?s[1]:s[0];p.push(cur);if(key(cur)===start)break}if(p.length>=6)paths.push(p)}return paths}
+const length=p=>p.reduce((s,a,i)=>i?s+Math.hypot(a[0]-p[i-1][0],a[1]-p[i-1][1]):0,0);
+function scale(p){let s=Math.min(OW/IW,OH/IH);return [(OW-IW*s)/2+p[0]*s,(OH-IH*s)/2+p[1]*s]}
+function resamplePath(path,maxPoints=720){let pts=path.slice(0,-1);if(pts.length<=maxPoints)return pts;let lens=[0];for(let i=1;i<pts.length;i++)lens.push(lens[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));let total=lens[lens.length-1];if(!total)return pts.slice(0,maxPoints);let out=[],j=1;for(let n=0;n<maxPoints;n++){let target=total*n/maxPoints;while(j<lens.length-1&&lens[j]<target)j++;let a=pts[j-1],b=pts[j],span=lens[j]-lens[j-1],t=span?(target-lens[j-1])/span:0;out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}return out}
+function dft(path){let pts=resamplePath(path),M=pts.length;if(M<6)return null;let cx=pts.reduce((s,p)=>s+p[0],0)/M,cy=pts.reduce((s,p)=>s+p[1],0)/M,N=Math.min(180,Math.floor(M/2)-1),co=[];for(let k=-N;k<=N;k++){let re=0,im=0;for(let n=0;n<M;n++){let a=-2*Math.PI*k*n/M,px=pts[n][0]-cx,py=pts[n][1]-cy;re+=px*Math.cos(a)-py*Math.sin(a);im+=px*Math.sin(a)+py*Math.cos(a)}re/=M;im/=M;co.push({k,re,im,amp:Math.hypot(re,im),ph:Math.atan2(im,re)})}return {cx,cy,co}}
+function reconstruct(f){let steps=Math.min(2400,Math.max(160,(f.co.length-1)*5)),p=[];for(let n=0;n<=steps;n++){let a=2*Math.PI*n/steps,x=f.cx,y=f.cy;for(let z of f.co){let t=z.k*a+z.ph;x+=z.amp*Math.cos(t);y+=z.amp*Math.sin(t)}p.push([x,y])}return p}
+function smoothCommands(points,closed=true){let p=points.map(scale);if(p.length<3)return p.slice(1).map(q=>'L'+q[0].toFixed(2)+' '+q[1].toFixed(2)).join(' ');let d='';let count=p.length;for(let i=0;i<(closed?count:count-1);i++){let p0=p[(i-1+count)%count],p1=p[i],p2=p[(i+1)%count],p3=p[(i+2)%count];let c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];d+=`C${c1[0].toFixed(2)} ${c1[1].toFixed(2)} ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)} `}return d}
+function drawPaths(c,paths){let x=c.getContext('2d');if(currentBg()==='none')x.clearRect(0,0,c.width,c.height);else{x.fillStyle=currentBg();x.fillRect(0,0,c.width,c.height)}x.strokeStyle=$('lineColor').value;x.lineWidth=+$('thickness').value;x.lineJoin='round';x.lineCap='round';x.beginPath();for(let p of paths){if(p.length<3)continue;let q=p.map(scale);x.moveTo(q[0][0],q[0][1]);for(let i=0;i<q.length;i++){let p0=q[(i-1+q.length)%q.length],p1=q[i],p2=q[(i+1)%q.length],p3=q[(i+2)%q.length];let c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];x.bezierCurveTo(c1[0],c1[1],c2[0],c2[1],p2[0],p2[1])}}x.stroke()}
+function svg(paths){let d='';for(let p of paths){if(p.length<3)continue;let q=scale(p[0]);d+=`M${q[0].toFixed(2)} ${q[1].toFixed(2)} `+smoothCommands(p,true)+'Z '}return `<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2880" viewBox="0 0 ${OW} ${OH}">${currentBg()==='none'?'':`<rect width="100%" height="100%" fill="${currentBg()}"/>`}<path d="${d}" fill="none" stroke="${$('lineColor').value}" stroke-width="${$('thickness').value}" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
+function process(){drawOriginal();let mask=buildMask(pixels()),paths=join(marching(mask)).filter(p=>length(p)>1.5&&!isOuterFrame(p));if(!paths.length)throw Error('Tidak ada garis terdeteksi');paths.sort((a,b)=>length(b)-length(a));let four=paths.map(p=>{let f=dft(p);return f?reconstruct(f):null}).filter(Boolean);if(!four.length)throw Error('Fourier tidak terbentuk');result={paths,four};drawPaths(cv.contour,paths);drawPaths(cv.fourier,four);contourSVG=svg(paths);fourierSVG=svg(four);$('results').classList.remove('hidden');$('stats').classList.remove('hidden');$('stats').innerHTML=`<span class="stat"><b>${paths.length}</b> kontur</span><span class="stat"><b>${four.length}</b> jalur Fourier</span><span class="stat"><b>${paths.reduce((s,p)=>s+p.length,0).toLocaleString('id-ID')}</b> titik kontur</span>`;ready=true;say('Analisis selesai. Atur warna latar dan garis, lalu ekspor hasil.')}
+$('run').onclick=()=>{if(!source)return;$('run').disabled=true;say('Menganalisis gambar dan membangun kontur Fourier…');setTimeout(()=>{try{process()}catch(e){console.error(e);say('Analisis belum berhasil. Coba gambar lebih jelas atau kontras.')}finally{$('run').disabled=false}},60)};
+function dl(name,data,type){let b=new Blob([data],{type}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+$('svgc').onclick=()=>dl('polafoto-contour-ultra.svg',contourSVG,'image/svg+xml');$('svgf').onclick=()=>dl('polafoto-fourier-ultra.svg',fourierSVG,'image/svg+xml');
+async function exportPNG(svgText,name,width,height){if(!ready)return;let blob=new Blob([svgText],{type:'image/svg+xml'}),url=URL.createObjectURL(blob),im=new Image();try{await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=url});let c=document.createElement('canvas');c.width=width;c.height=height;let x=c.getContext('2d');if(currentBg()!=='none'){x.fillStyle=currentBg();x.fillRect(0,0,width,height)}x.drawImage(im,0,0,width,height);c.toBlob(b=>{if(b)dl(name,b,'image/png')},'image/png')}finally{URL.revokeObjectURL(url)}}
+$('png1080').onclick=()=>exportPNG(contourSVG,'polafoto-contour-1080p.png',1920,1440);
+$('png4k').onclick=()=>exportPNG(contourSVG,'polafoto-contour-4k.png',3840,2880);
+// Abaikan kontur persegi besar yang berasal dari bingkai/tepi latar gambar.
+function isOuterFrame(path){let xs=path.map(p=>p[0]),ys=path.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);return (maxX-minX)>IW*.94||(maxY-minY)>IH*.94;}
+function pdfBlob(cs){let enc=new TextEncoder(),o=[],add=v=>(o.push(v),o.length),catalog=add(''),pages=add(''),kids=[];for(let c of cs){let raw=atob(c.toDataURL('image/jpeg',.94).split(',')[1]),bin=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bin[i]=raw.charCodeAt(i);let im=add({dict:`/Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`,stream:bin}),ct=add({dict:'',stream:enc.encode('q 510 0 0 382 42 230 cm /Im0 Do Q')}),pg=add(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`);kids.push(pg)}o[catalog-1]=`<< /Type /Catalog /Pages ${pages} 0 R >>`;o[pages-1]=`<< /Type /Pages /Kids [${kids.map(v=>v+' 0 R').join(' ')}] /Count ${kids.length} >>`;let chunks=[],offs=[0],pos=0;function push(v){let b=typeof v==='string'?enc.encode(v):v;chunks.push(b);pos+=b.length}push('%PDF-1.4\n');for(let i=0;i<o.length;i++){offs.push(pos);let v=o[i];if(v&&typeof v==='object'&&v.stream){push(`${i+1} 0 obj\n<< ${v.dict} /Length ${v.stream.length} >>\nstream\n`);push(v.stream);push('\nendstream\nendobj\n')}else push(`${i+1} 0 obj\n${v}\nendobj\n`)}let x=pos;push(`xref\n0 ${o.length+1}\n0000000000 65535 f \n`);for(let i=1;i<offs.length;i++)push(String(offs[i]).padStart(10,'0')+' 00000 n \n');push(`trailer\n<< /Size ${o.length+1} /Root ${catalog} 0 R >>\nstartxref\n${x}\n%%EOF`);return new Blob(chunks,{type:'application/pdf'})}
+$('pdf').onclick=()=>{if(ready)dl('polafoto-hasil.pdf',pdfBlob([cv.before,cv.contour,cv.fourier]),'application/pdf')};
+</script>
+</body></html>
